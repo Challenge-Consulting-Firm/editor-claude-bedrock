@@ -117,7 +117,7 @@ aws bedrock list-tags-for-resource --region ap-northeast-1 \
   --query 'tags' --output table
 ```
 
-各 per-user プロファイルに `user=<氏名>` / `app=claude-code` / `model=opus|sonnet|haiku|opus-5-5` が揃っていること。
+各 per-user プロファイルに `user=<氏名>` / `app=claude-code` / `model=opus|sonnet|haiku|opus-5-5|sonnet-5-5` が揃っていること。
 新規作成分は `residency=jp` も確認する（Opus 5 廃止後は全件 `jp`。`global` が出たら残骸を疑う）。
 
 > 💡 **コスト削減の確認ポイント**: 利用者がサブエージェントを Haiku に固定しているかは、

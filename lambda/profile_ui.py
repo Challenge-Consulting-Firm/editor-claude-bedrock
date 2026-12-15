@@ -64,15 +64,19 @@ USER_APP_TAG_VALUE = APP_TAG_VALUE
 #   global.* = 推論が国外に出る（実測 2026-09-16: opus-5 -> eu-west-1）
 # Opus 5（global）に jp. プロファイルは存在せず、東京固定で使う手段もないため、
 # 「開発効率を取るか国内完結を取るか」の選択を利用者に明示するため UI にバッジ表示する。
-# 一方 Opus 5.5 は jp. プロファイルが提供されたため国内完結モデルとして扱う
-# （実測 2026-09-24: jp.anthropic.claude-opus-5-5 の推論先は東京+大阪のみ）。
+# 一方 Opus 5.5 / Sonnet 5.5 は jp. プロファイルが提供されたため国内完結モデルとして扱う
+# （実測 2026-09-24: jp.anthropic.claude-opus-5-5 / 2026-12-15: jp.anthropic.claude-sonnet-5-5 の
+#  推論先はいずれも東京+大阪のみ）。
 #
+# ⚠️ このdictは MODEL_SOURCES_JSON 未設定時のフォールバック。実運用の正は Terraform の
+#    local.user_profile_models（inference-profiles.tf）で、profile_ui.tf から注入される。
 # 環境変数 MODEL_SOURCES_JSON で上書き可（Terraform から注入して定義を一元化するため）。
 _DEFAULT_MODEL_SOURCES = {
     "opus": "jp.anthropic.claude-opus-4-8",
     "sonnet": "jp.anthropic.claude-sonnet-4-6",
     "haiku": "jp.anthropic.claude-haiku-4-5-20251001-v1:0",
     "opus-5-5": "jp.anthropic.claude-opus-5-5",
+    "sonnet-5-5": "jp.anthropic.claude-sonnet-5-5",
 }
 
 
@@ -640,6 +644,15 @@ def handler(event, context):
 
 # SPA（単一 HTML）。ビルド不要で保守しやすいよう素の JS + MSAL.js(CDN) で書く。
 # 設定（tenantId/clientId）は起動時に /api/config から取得する。
+#
+# ⚠️ 依存バージョン方針（2026-12-15 判断・現状維持）:
+#   MSAL.js は @azure/msal-browser 2.38.2 を Microsoft 公式 CDN(alcdn.msauth.net) + SRI 固定で読む。
+#   - 2.38.2 に公開脆弱性は無い（GHSA/OSV で確認。npm アドバイザリ 0 件）。
+#   - ただし v2 系は EOL/非推奨。公式 CDN が配信する最新が 2.38.2 そのもの（2.38.3+ は 404）のため、
+#     公式 CDN に留まる限りこれ以上の更新先が存在しない。
+#   - v4/v5 へ上げるには配信元を第三者 CDN(jsdelivr 等) へ変えるか npm バンドル（＝「ビルド不要」方針を破る）
+#     が必要で、認証ライブラリの供給元変更はトレードオフを伴う。公開 CVE が無い現時点では現状維持とした。
+#   将来、公式 CDN に後継版が出る / 2.38.2 に脆弱性が公表された場合は上記トレードオフを再評価すること。
 INDEX_HTML = """<!DOCTYPE html>
 <html lang="ja">
 <head>

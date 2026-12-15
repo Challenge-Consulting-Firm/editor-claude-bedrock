@@ -69,7 +69,7 @@ Opus 4.8 チャット**。
       "region": "ap-northeast-1",   // 1.10.3 では効かないことがある → 下の環境変数が確実
       "available_models": [
         {
-          // 利用者ポータルに表示された自分専用 ARN を指定する（最新は opus-5-5、従来は opus）。
+          // 利用者ポータルに表示された自分専用 ARN を指定する（最新の国内完結は opus-5-5 / sonnet-5-5、従来は opus）。
           "name": "arn:aws:bedrock:ap-northeast-1:<ACCOUNT_ID>:application-inference-profile/<自分のOPUS_5_5_PROFILE_ID>",
           "display_name": "社内: Claude Opus 5.5 (国内完結)",
           "max_tokens": 200000,
@@ -149,7 +149,7 @@ Settings → AI → LLM Providers → **Amazon Bedrock** → Bedrock API Key 欄
 
 - Zed の利用も CloudTrail に記録される。`scripts/04-check-cloudtrail.sh` で国内処理を確認できる
   （全モデル国内完結のため、国外処理が出たら異常）
-- コスト配賦: カスタムモデルは必ず利用者ポータルの自分専用ARN（最新は `opus-5-5`）を使うため、`user`タグでCost Explorer集計可能。
+- コスト配賦: カスタムモデルは必ず利用者ポータルの自分専用ARN（最新は `opus-5-5` / `sonnet-5-5`）を使うため、`user`タグでCost Explorer集計可能。
   **組み込み Sonnet 4.6（エージェント用）はシステムプロファイル直のためタグ配賦されない**（design.md §6）。
 
 ## 5. Windows での差分（未実測）
