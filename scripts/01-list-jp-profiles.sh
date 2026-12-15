@@ -60,8 +60,10 @@ check_jp_profile() {
 
 OPUS_48_PROFILE_ID="jp.anthropic.claude-opus-4-8"
 OPUS_55_PROFILE_ID="jp.anthropic.claude-opus-5-5"
+SONNET_55_PROFILE_ID="jp.anthropic.claude-sonnet-5-5"
 check_jp_profile "$OPUS_48_PROFILE_ID" "Opus 4.8"
 check_jp_profile "$OPUS_55_PROFILE_ID" "Opus 5.5"
+check_jp_profile "$SONNET_55_PROFILE_ID" "Sonnet 5.5"
 
 echo
 if [[ "$OPUS_48_PROFILE_ID" != "${JP_PROFILE_ID:-}" ]]; then
@@ -76,4 +78,4 @@ echo "$PROFILES_JSON" | jq -r '
   | .inferenceProfileId'
 
 echo
-echo "✅ 検証1 OK: Opus 4.8 / Opus 5.5 とも国内限定プロファイルの前提を満たしています"
+echo "✅ 検証1 OK: Opus 4.8 / Opus 5.5 / Sonnet 5.5 とも国内限定プロファイルの前提を満たしています"

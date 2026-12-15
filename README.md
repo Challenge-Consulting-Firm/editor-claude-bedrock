@@ -59,7 +59,8 @@
    - 東京の foundation-model ARN からのアプリ推論プロファイル作成も `does not support On Demand inference`
    - → **`global.` のみ。実測した実処理先は Opus 5 = `eu-west-1` / Sonnet 5 = `us-east-1`**
      （`global.` プロファイルの models[] にリージョン無し ARN が含まれるのが全世界ルーティングの実体）。
-   **Opus 5.5 は例外**: 2026-09-24 に `jp.anthropic.claude-opus-5-5` の ACTIVE と
+   **Opus 5.5 / Sonnet 5.5 は例外**: 2026-09-24 に `jp.anthropic.claude-opus-5-5`、
+   2026-12-15 に `jp.anthropic.claude-sonnet-5-5` の ACTIVE と
    推論先が東京+大阪だけであることを実測し、国内モデルとして追加済み。
    **運用判断（2026-09-24 更新）**: Opus 5.5 が国内で使えるようになったため、
    国外ルーティングを許容していた **Opus 5 は廃止**した（`allow_global_models` 既定 false、

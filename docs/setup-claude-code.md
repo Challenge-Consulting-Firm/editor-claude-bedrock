@@ -19,7 +19,7 @@ API キーは共有のままでよい（課金は「呼び出したプロファ�
 プロファイル自体は無償。国内モデルは jp. の推論先（東京+大阪）と +10% プレミアムを継承し、
 Opus 5 は global ルーティングを継承する。いずれもユーザー別の `user` タグで棚卸しする。
 
-利用者 1 名につき **Opus 4.8 ＋ Sonnet 4.6 ＋ Haiku 4.5 ＋ Opus 5.5（すべて国内完結）の4本**を
+利用者 1 名につき **Opus 4.8 ＋ Sonnet 4.6 ＋ Haiku 4.5 ＋ Opus 5.5 ＋ Sonnet 5.5（すべて国内完結）の5本**を
 ポータルから作成する。既存利用者は再度「作成」を押すと、不足しているモデルだけが追加される。
 以下のCLI例は国内モデルを手動作成する旧手順であり、現在はポータル利用を推奨する。
 
@@ -28,6 +28,7 @@ ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)
 REGION=ap-northeast-1
 OPUS_SRC="arn:aws:bedrock:${REGION}:${ACCOUNT_ID}:inference-profile/jp.anthropic.claude-opus-4-8"
 OPUS_55_SRC="arn:aws:bedrock:${REGION}:${ACCOUNT_ID}:inference-profile/jp.anthropic.claude-opus-5-5"
+SONNET_55_SRC="arn:aws:bedrock:${REGION}:${ACCOUNT_ID}:inference-profile/jp.anthropic.claude-sonnet-5-5"
 SONNET_SRC="arn:aws:bedrock:${REGION}:${ACCOUNT_ID}:inference-profile/jp.anthropic.claude-sonnet-4-6"
 HAIKU_SRC="arn:aws:bedrock:${REGION}:${ACCOUNT_ID}:inference-profile/jp.anthropic.claude-haiku-4-5-20251001-v1:0"
 
@@ -44,6 +45,11 @@ for U in <user1> <user2> <user3>; do   # 利用者名（IAM ユーザー名）�
     --model-source copyFrom="$OPUS_55_SRC" \
     --tags key=user,value=$U key=app,value=claude-code key=model,value=opus-5-5 key=residency,value=jp \
     --query 'inferenceProfileArn' --output text | sed "s|^|${U} opus-5-5: |"
+  aws bedrock create-inference-profile --region "$REGION" \
+    --inference-profile-name "cc-${N}-sonnet-5-5" \
+    --model-source copyFrom="$SONNET_55_SRC" \
+    --tags key=user,value=$U key=app,value=claude-code key=model,value=sonnet-5-5 key=residency,value=jp \
+    --query 'inferenceProfileArn' --output text | sed "s|^|${U} sonnet-5-5: |"
   aws bedrock create-inference-profile --region "$REGION" \
     --inference-profile-name "cc-${N}-sonnet" \
     --model-source copyFrom="$SONNET_SRC" \
@@ -67,6 +73,7 @@ $ACCOUNT_ID = aws sts get-caller-identity --query Account --output text
 $REGION = "ap-northeast-1"
 $OPUS_SRC = "arn:aws:bedrock:${REGION}:${ACCOUNT_ID}:inference-profile/jp.anthropic.claude-opus-4-8"
 $OPUS_55_SRC = "arn:aws:bedrock:${REGION}:${ACCOUNT_ID}:inference-profile/jp.anthropic.claude-opus-5-5"
+$SONNET_55_SRC = "arn:aws:bedrock:${REGION}:${ACCOUNT_ID}:inference-profile/jp.anthropic.claude-sonnet-5-5"
 $SONNET_SRC = "arn:aws:bedrock:${REGION}:${ACCOUNT_ID}:inference-profile/jp.anthropic.claude-sonnet-4-6"
 $HAIKU_SRC = "arn:aws:bedrock:${REGION}:${ACCOUNT_ID}:inference-profile/jp.anthropic.claude-haiku-4-5-20251001-v1:0"
 
@@ -86,6 +93,12 @@ foreach ($U in $users) {
     --tags key=user,value=$U key=app,value=claude-code key=model,value=opus-5-5 key=residency,value=jp `
     --query 'inferenceProfileArn' --output text
   Write-Output "$U opus-5-5: $opus55"
+  $sonnet55 = aws bedrock create-inference-profile --region $REGION `
+    --inference-profile-name "cc-$N-sonnet-5-5" `
+    --model-source copyFrom="$SONNET_55_SRC" `
+    --tags key=user,value=$U key=app,value=claude-code key=model,value=sonnet-5-5 key=residency,value=jp `
+    --query 'inferenceProfileArn' --output text
+  Write-Output "$U sonnet-5-5: $sonnet55"
   $sonnet = aws bedrock create-inference-profile --region $REGION `
     --inference-profile-name "cc-$N-sonnet" `
     --model-source copyFrom="$SONNET_SRC" `
@@ -105,7 +118,7 @@ foreach ($U in $users) {
 > スペース区切りで並べる（bash と同一）。
 </details>
 
-- **タグ**: `user`（集計軸）/ `app=claude-code`（他用途と分離）/ `model`（`opus` / `sonnet` / `haiku` / `opus-5-5`）/
+- **タグ**: `user`（集計軸）/ `app=claude-code`（他用途と分離）/ `model`（`opus` / `sonnet` / `haiku` / `opus-5-5` / `sonnet-5-5`）/
   `residency`（現在は全件 `jp`）。3タグが揃ったper-userプロファイルだけIAMで呼び出し可能
 - **`--description` は付けない**: ASCII の一部記号（括弧など）で ValidationException になる。不要なら省略が安全
 - 作成済み一覧: `aws bedrock list-inference-profiles --region ap-northeast-1 --type-equals APPLICATION`
@@ -195,7 +208,7 @@ export CLAUDE_CODE_USE_BEDROCK=1
 export AWS_REGION=ap-northeast-1
 export AWS_BEARER_TOKEN_BEDROCK='<配布されたキー>'
 # 主力モデル: 必ず利用者ポータルに表示された自分専用 ARN を指定する
-# 国内完結の最新モデルなら opus-5-5、従来モデルなら opus、国外処理を許容する場合だけ opus-5
+# 国内完結の最新モデルなら opus-5-5 / sonnet-5-5、従来モデルなら opus、国外処理を許容する場合だけ opus-5
 export ANTHROPIC_MODEL='arn:aws:bedrock:ap-northeast-1:<ACCOUNT_ID>:application-inference-profile/<自分のPROFILE_ID>'
 # 補助タスク（サマリ等）も利用者ポータルの自分専用 haiku ARN を指定して配賦する
 export ANTHROPIC_DEFAULT_HAIKU_MODEL='arn:aws:bedrock:ap-northeast-1:<ACCOUNT_ID>:application-inference-profile/<自分のHAIKU_PROFILE_ID>'
@@ -328,7 +341,7 @@ claude -p "「国内完結OK」とだけ返答してください"
 - 監査: 成功呼び出しは CloudTrail の `inferenceRegion` で確認する。**全モデルが国内完結**のため
   ap-northeast-1/3 以外はすべて異常。`scripts/04-check-cloudtrail.sh` が国内/違反/要確認を分類する
 - 迂回防止: `jp.` システムプロファイル直指定でも呼べるが、共有キー運用では利用者別の棚卸しを
-  迂回するため使わない。必ず利用者ポータルの自分専用 ARN（`opus` / `sonnet` / `haiku` / `opus-5-5`）を使う。
+  迂回するため使わない。必ず利用者ポータルの自分専用 ARN（`opus` / `sonnet` / `haiku` / `opus-5-5` / `sonnet-5-5`）を使う。
   廃止済みの `opus-5` ARN は削除済みで、IAM でも拒否される
 
 ## 5. Windows での差分（未実測）
