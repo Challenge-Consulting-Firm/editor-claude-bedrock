@@ -18,8 +18,9 @@
 API:
   GET    /api/config          MSAL 用の公開設定（tenant_id / client_id）。認証不要
   GET    /api/profiles        app=claude-code のプロファイルを {user:{model:...}} で返す
-  POST   /api/profiles        {"user": "..."} で国内モデル（Opus 5.5 含む）+ 有効化済みglobalモデルを作成（既存はスキップ）
+  POST   /api/profiles        {"user": "..."} で国内モデル（Opus 5.5 / Sonnet 5.5 / Haiku 5.5 含む）+ 有効化済みglobalモデルを作成（既存はスキップ）
   DELETE /api/profiles        {"user": "..."} で当該利用者の全プロファイルを削除
+  POST   /api/profiles/backfill  既存の全利用者に不足モデルを一括作成（モデル追加後の追従用。既存はスキップ）
   GET    /api/apikey          現行 Bedrock API キー本文 + 新旧 credential のメタ一覧を返す
   GET    /api/cost            今月の利用者別コスト + user×model内訳を返す
                              ?range=weekly で過去4週間分（各7日）の週次内訳を新しい週順に返す
@@ -230,15 +231,13 @@ def collect_user_profiles() -> dict:
     return result
 
 
-def create_user_profiles(user: str) -> dict:
-    """利用者の全モデルプロファイルを作成。既存分はスキップ。作成後の状態を返す。
+def _create_missing_profiles(user: str, user_records: list[dict], reserved_names: set) -> list[str]:
+    """事前に列挙済みの user_records を基に、不足モデルのプロファイルを作成する。
 
-    冪等: 既にあるモデルは作らない。これにより、既存利用者（opus/sonnet/haiku のみ保持）に対して
-    同じ POST を再実行するだけで Opus 5.5 / Opus 5 が不足分だけ追加される（バックフィル兼用）。
+    冪等: 既にあるモデルは作らない。residency タグの欠落・誤りも併せて修復する。
+    今回新規作成したモデル名の一覧を返す。列挙（_list_user_profile_records）は呼び出し側で
+    1 回だけ行い、本関数へ渡すことで、全利用者バックフィル時の API 呼び出し量を抑える。
     """
-    reserved_names = set()
-    records = _list_user_profile_records(reserved_names)
-    user_records = [r for r in records if r["user"] == user]
     existing = {r["model"] for r in user_records}
 
     # residency 導入前の既存プロファイルと、値が誤っているものを修復する。
@@ -250,6 +249,7 @@ def create_user_profiles(user: str) -> dict:
                 tags=[{"key": "residency", "value": record["residency"]}],
             )
 
+    created = []
     for model in MODEL_SOURCES:
         if model in existing:
             continue  # 冪等: 既にあれば作らない
@@ -270,7 +270,43 @@ def create_user_profiles(user: str) -> dict:
             ],
         )
         reserved_names.add(name)
+        created.append(model)
+    return created
+
+
+def create_user_profiles(user: str) -> dict:
+    """利用者の全モデルプロファイルを作成。既存分はスキップ。作成後の状態を返す。
+
+    冪等: 既にあるモデルは作らない。これにより、既存利用者（opus/sonnet/haiku のみ保持）に対して
+    同じ POST を再実行するだけで Opus 5.5 / Sonnet 5.5 / Haiku 5.5 等が不足分だけ追加される
+    （1 利用者ぶんのバックフィル兼用）。
+    """
+    reserved_names = set()
+    records = _list_user_profile_records(reserved_names)
+    user_records = [r for r in records if r["user"] == user]
+    _create_missing_profiles(user, user_records, reserved_names)
     return collect_user_profiles().get(user, {})
+
+
+def backfill_all_users() -> dict:
+    """既存の全利用者（app=<APP_TAG_VALUE> のプロファイル保有者）に不足モデルを一括作成する。
+
+    将来モデルを増やした際に、利用者ごとに「作成」を押して回らずに済ませるための一括版。
+    列挙は 1 回だけ行い、その結果を利用者ごとに _create_missing_profiles へ渡す
+    （Lambda/API Gateway の 30 秒制限内に収めるため、利用者数×全件の再列挙を避ける）。
+    各利用者について今回新規作成したモデル名を返す。既に最新なら created は空になる。
+    """
+    reserved_names = set()
+    records = _list_user_profile_records(reserved_names)
+    by_user: dict[str, list[dict]] = {}
+    for record in records:
+        by_user.setdefault(record["user"], []).append(record)
+
+    results = []
+    for user in sorted(by_user):
+        created = _create_missing_profiles(user, by_user[user], reserved_names)
+        results.append({"user": user, "created": sorted(created)})
+    return {"userCount": len(results), "users": results}
 
 
 def delete_user_profiles(user: str) -> int:
@@ -591,6 +627,19 @@ def handler(event, context):
             logger.warning("利用者別コスト取得失敗: %s", exc.response["Error"].get("Code"))
             return _resp(502, {"error": f"コスト取得に失敗: {exc.response['Error'].get('Code', 'Unknown')}"})
 
+    if path == "/api/profiles/backfill":
+        if method != "POST":
+            return _resp(405, {"error": "許可されていないメソッド"})
+        try:
+            logger.info("全利用者バックフィル: caller=%s", caller)
+            return _resp(200, backfill_all_users())
+        except (KeyError, ValueError) as exc:
+            logger.warning("未定義モデル: %s", exc)
+            return _resp(400, {"error": str(exc)})
+        except ClientError as exc:
+            logger.exception("バックフィル失敗")
+            return _resp(502, {"error": f"Bedrock 操作に失敗: {exc.response['Error'].get('Code', 'Unknown')}"})
+
     if path == "/api/profiles":
         try:
             if method == "GET":
@@ -812,8 +861,11 @@ INDEX_HTML = """<!DOCTYPE html>
     <div class="row">
       <input id="user" placeholder="利用者名（例: taro.yamada）" size="28">
       <button class="primary" id="createBtn" onclick="createProfiles()">作成</button>
+      <button class="reload" id="backfillBtn" onclick="backfillAll()">全員にバックフィル</button>
       <button class="reload" id="reloadBtn" onclick="reloadAll()">再読み込み</button>
     </div>
+    <p class="muted" style="margin:.2rem 0 0">「全員にバックフィル」は、表示中の全利用者に対して不足しているモデルのプロファイルだけを追加します
+      （既存は変更しません）。モデルを増やした後にまとめて追従させる用途です。</p>
     <table>
       <thead><tr><th>利用者</th><th>プロファイル ARN（クリックでコピー）</th><th></th></tr></thead>
       <tbody id="rows"><tr><td colspan="3" class="muted">読み込み中…</td></tr></tbody>
@@ -1203,6 +1255,27 @@ async function createProfiles() {
     await loadProfiles();
   } catch (e) {
     showMsg("作成失敗: " + e.message, false);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function backfillAll() {
+  if (!confirm("既存の全利用者に、不足しているモデルのプロファイルを作成します（既存は変更しません）。よろしいですか？")) return;
+  const btn = document.getElementById("backfillBtn");
+  btn.disabled = true;
+  try {
+    const res = await api("POST", {}, "/api/profiles/backfill");
+    const added = (res.users || []).filter((u) => u.created && u.created.length);
+    if (!added.length) {
+      showMsg("バックフィル完了: " + (res.userCount || 0) + " 名すべて最新で、追加はありませんでした", true);
+    } else {
+      const detail = added.map((u) => u.user + "（" + u.created.join(", ") + "）").join(" / ");
+      showMsg("バックフィル完了: " + added.length + "/" + (res.userCount || 0) + " 名に追加 → " + detail, true);
+    }
+    await loadProfiles();
+  } catch (e) {
+    showMsg("バックフィル失敗: " + e.message, false);
   } finally {
     btn.disabled = false;
   }
