@@ -2,7 +2,7 @@
 
 姉妹リポジトリ editor-openai-foundry（社内・非公開）（Azure 版・稼働中）で
 **実測の結果諦めた「推論の国内完結」**を、AWS Bedrock の **日本国内クロスリージョン推論プロファイル（`jp.` プロファイル）** で
-取り戻せるかを実測した PoC。**現在は全モデルが国内完結**（Opus 4.8 / Sonnet 4.6 / Haiku 4.5 / Opus 5.5）。
+取り戻せるかを実測した PoC。**現在は全モデルが国内完結**（Opus 4.8 / Sonnet 4.6 / Haiku 4.5 / Opus 5.5 / Sonnet 5.5 / Haiku 5.5）。
 一時的に許可していた Opus 5（global）は、Opus 5.5 の国内提供により **2026-09-24 に廃止**した。
 
 > Azure 版の教訓（公式提供表と実環境の乖離を 4 回踏んだ）に従い、本 PoC も
@@ -23,11 +23,11 @@
 
 | 軸 | Azure（稼働中） | Bedrock（本 PoC） |
 |---|---|---|
-| 国内完結 | ❌ 実測で不可（DataZone/APAC 止まり） | ✅ **全モデルが東京+大阪限定**（Opus 5.5 含む） |
+| 国内完結 | ❌ 実測で不可（DataZone/APAC 止まり） | ✅ **全モデルが東京+大阪限定**（Opus 5.5 / Sonnet 5.5 / Haiku 5.5 含む） |
 | 迂回防止 | deployment 名の運用規約のみ | `jp.` プロファイルと user タグ付きper-userプロファイルだけをIAM許可。国外は明示Deny |
 | 監査 | KQL（利用量） | **CloudTrail の `inferenceRegion` で実処理リージョンを事後監査** |
 | エディタからキー利用 | ✅ 実証済み（api-key） | △ **要実測**: OpenAI 互換エンドポイント + Bedrock API キー（Bearer） |
-| モデル | gpt-5.2（APAC） | Claude Opus 4.8 / Sonnet 4.6 / Haiku 4.5 / **Opus 5.5**（すべて国内完結） |
+| モデル | gpt-5.2（APAC） | Claude Opus 4.8 / Sonnet 4.6 / Haiku 4.5 / **Opus 5.5 / Sonnet 5.5 / Haiku 5.5**（すべて国内完結） |
 
 ## 実測で分かった制約（ap-northeast-1/3・2026-07-14）
 
@@ -59,8 +59,8 @@
    - 東京の foundation-model ARN からのアプリ推論プロファイル作成も `does not support On Demand inference`
    - → **`global.` のみ。実測した実処理先は Opus 5 = `eu-west-1` / Sonnet 5 = `us-east-1`**
      （`global.` プロファイルの models[] にリージョン無し ARN が含まれるのが全世界ルーティングの実体）。
-   **Opus 5.5 / Sonnet 5.5 は例外**: 2026-09-24 に `jp.anthropic.claude-opus-5-5`、
-   2026-12-15 に `jp.anthropic.claude-sonnet-5-5` の ACTIVE と
+   **Opus 5.5 / Sonnet 5.5 / Haiku 5.5 は例外**: 2026-09-24 に `jp.anthropic.claude-opus-5-5`、
+   2026-12-15 に `jp.anthropic.claude-sonnet-5-5`、2026-12-17 に `jp.anthropic.claude-haiku-5-5` の ACTIVE と
    推論先が東京+大阪だけであることを実測し、国内モデルとして追加済み。
    **運用判断（2026-09-24 更新）**: Opus 5.5 が国内で使えるようになったため、
    国外ルーティングを許容していた **Opus 5 は廃止**した（`allow_global_models` 既定 false、

@@ -20,8 +20,8 @@ locals {
   # - metric_ids は CloudWatch Metrics の ModelId ディメンションに実測で現れる値を並べる。
   #   Lambda が実行時に app=claude-code のプロファイルを列挙して model_tag 経由で自動併合するため、
   #   ここは過去分（jp. システム ID・旧 editor-claude-*-jp・削除済み cc-*）のフォールバック扱い。
-  # - model_tag は動的併合の完全一致キー（例: opus / sonnet / haiku / opus-5-5 / sonnet-5-5 / opus-5）。
-  #   `opus-5` と `opus-5-5`、`sonnet` と `sonnet-5-5` は別行として集計し、前方一致で混在させない。
+  # - model_tag は動的併合の完全一致キー（例: opus / sonnet / haiku / opus-5-5 / sonnet-5-5 / haiku-5-5 / opus-5）。
+  #   `opus-5` と `opus-5-5`、`sonnet` と `sonnet-5-5`、`haiku` と `haiku-5-5` は別行として集計し、前方一致で混在させない。
   # - in_price/out_price は 1M トークンあたりの USD 単価（jp. +10% 込み）。未確定なら null で「単価未設定」表示。
   #   実測（2026-09-03、CE の USAGE_TYPE 別単価を CW トークン数で逆算。8/26=Opusのみの日で分離）:
   #     Opus 4.8   = $5.00/$25.00 ×1.1（従来 $6/$30 は誤りだったため訂正）
@@ -82,6 +82,18 @@ locals {
       name       = "Sonnet 5.5"
       model_tag  = "sonnet-5-5"
       metric_ids = ["jp.anthropic.claude-sonnet-5-5"]
+      in_price   = null
+      out_price  = null
+    },
+    {
+      # Haiku 5.5（国内完結）。Opus 5.5 / Sonnet 5.5 と同じく jp. プロファイルが提供されたため国内モデルとして集計する。
+      # metric_ids は jp. システムプロファイル直呼び（Zed 組み込み等）の分。
+      # per-user の cc-<user>-haiku-5-5 は Lambda が model タグから動的発見して併合する。
+      # 単価は未検証のため null =「単価未設定」表示にし、トークン数だけを集計する
+      # （推定単価で概算に誤差を持ち込まない方針。実額は Cost Explorer 側で正確に出る）。
+      name       = "Haiku 5.5"
+      model_tag  = "haiku-5-5"
+      metric_ids = ["jp.anthropic.claude-haiku-5-5"]
       in_price   = null
       out_price  = null
     },

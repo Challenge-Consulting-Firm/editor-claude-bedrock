@@ -35,12 +35,20 @@ locals {
   #     ap-northeast-1 / ap-northeast-3 の foundation-model のみ（= 推論先が国内に閉じる。Opus 5.5 と同構図）
   #   ⚠️ model タグは sonnet（Sonnet 4.6）と別値にすること。同一値にすると既存の
   #     cc-<user>-sonnet を別モデルと誤認して重複作成し、report_usage.py の動的集計からも漏れる。
+  #
+  # haiku-5-5: Haiku 5.5 も jp. プロファイルが提供されたため国内完結モデルとして扱う。
+  #   実測（2026-12-17 get-inference-profile）:
+  #     jp.anthropic.claude-haiku-5-5 は ACTIVE で models[] が
+  #     ap-northeast-1 / ap-northeast-3 の foundation-model のみ（= 推論先が国内に閉じる。Opus 5.5 / Sonnet 5.5 と同構図）
+  #   ⚠️ model タグは haiku（Haiku 4.5）と別値にすること。同一値にすると既存の
+  #     cc-<user>-haiku を別モデルと誤認して重複作成し、report_usage.py の動的集計からも漏れる。
   user_profile_models_jp = {
     opus       = local.app_profile_models_jp["opus-4-8"]
     sonnet     = local.app_profile_models_jp["sonnet-4-6"]
     haiku      = local.app_profile_models_jp["haiku-4-5"]
     opus-5-5   = "jp.anthropic.claude-opus-5-5"
     sonnet-5-5 = "jp.anthropic.claude-sonnet-5-5"
+    haiku-5-5  = "jp.anthropic.claude-haiku-5-5"
   }
 
   # global. プロファイル利用モデル。既定は Opus 5 のみ。⚠️ 国内完結ではない

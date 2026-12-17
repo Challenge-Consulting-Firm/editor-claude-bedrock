@@ -84,7 +84,7 @@ aws ce get-cost-and-usage \
 ## 4. モデル別コスト（想定外モデルの検知）
 
 サービス名 = モデル名なので、SERVICE ディメンションで金額のある行を並べるとモデル別内訳になる。
-**本構成の想定は国内モデルのみ（Opus 4.8 / Sonnet 4.6 / Haiku 4.5 / Opus 5.5）**。
+**本構成の想定は国内モデルのみ（Opus 4.8 / Sonnet 4.6 / Haiku 4.5 / Opus 5.5 / Sonnet 5.5 / Haiku 5.5）**。
 Opus 5（global）は 2026-09-24 に廃止済みなので、**新規の Opus 5 課金が出たら異常**。
 Sonnet 5 など未許可モデルが出た場合も含め、別プロジェクト由来か統制外利用かを切り分ける。
 （廃止前の Opus 5 課金は履歴として残るため、過去期間の集計には引き続き現れる）
@@ -117,7 +117,7 @@ aws bedrock list-tags-for-resource --region ap-northeast-1 \
   --query 'tags' --output table
 ```
 
-各 per-user プロファイルに `user=<氏名>` / `app=claude-code` / `model=opus|sonnet|haiku|opus-5-5|sonnet-5-5` が揃っていること。
+各 per-user プロファイルに `user=<氏名>` / `app=claude-code` / `model=opus|sonnet|haiku|opus-5-5|sonnet-5-5|haiku-5-5` が揃っていること。
 新規作成分は `residency=jp` も確認する（Opus 5 廃止後は全件 `jp`。`global` が出たら残骸を疑う）。
 
 > 💡 **コスト削減の確認ポイント**: 利用者がサブエージェントを Haiku に固定しているかは、
@@ -134,7 +134,7 @@ aws bedrock list-tags-for-resource --region ap-northeast-1 \
 
 `scripts/04-check-cloudtrail.sh` で次の3分類を確認する。
 
-- `国内`: ap-northeast-1/3（国内モデルの正常系。Opus 5.5 もここに入る）
+- `国内`: ap-northeast-1/3（国内モデルの正常系。Opus 5.5 / Sonnet 5.5 / Haiku 5.5 もここに入る）
 - `global許可`: `GLOBAL_MODEL_TAGS` で明示した allowlist モデルのみ（**現在は空 = Opus 5 廃止済み**）
 - `違反`: 上記以外の国外処理。全モデル国内完結の現状では、国外処理はすべてここに入る
 

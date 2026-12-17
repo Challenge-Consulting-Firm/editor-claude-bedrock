@@ -64,9 +64,9 @@ USER_APP_TAG_VALUE = APP_TAG_VALUE
 #   global.* = 推論が国外に出る（実測 2026-09-16: opus-5 -> eu-west-1）
 # Opus 5（global）に jp. プロファイルは存在せず、東京固定で使う手段もないため、
 # 「開発効率を取るか国内完結を取るか」の選択を利用者に明示するため UI にバッジ表示する。
-# 一方 Opus 5.5 / Sonnet 5.5 は jp. プロファイルが提供されたため国内完結モデルとして扱う
-# （実測 2026-09-24: jp.anthropic.claude-opus-5-5 / 2026-12-15: jp.anthropic.claude-sonnet-5-5 の
-#  推論先はいずれも東京+大阪のみ）。
+# 一方 Opus 5.5 / Sonnet 5.5 / Haiku 5.5 は jp. プロファイルが提供されたため国内完結モデルとして扱う
+# （実測 2026-09-24: jp.anthropic.claude-opus-5-5 / 2026-12-15: jp.anthropic.claude-sonnet-5-5 /
+#  2026-12-17: jp.anthropic.claude-haiku-5-5 の推論先はいずれも東京+大阪のみ）。
 #
 # ⚠️ このdictは MODEL_SOURCES_JSON 未設定時のフォールバック。実運用の正は Terraform の
 #    local.user_profile_models（inference-profiles.tf）で、profile_ui.tf から注入される。
@@ -77,6 +77,7 @@ _DEFAULT_MODEL_SOURCES = {
     "haiku": "jp.anthropic.claude-haiku-4-5-20251001-v1:0",
     "opus-5-5": "jp.anthropic.claude-opus-5-5",
     "sonnet-5-5": "jp.anthropic.claude-sonnet-5-5",
+    "haiku-5-5": "jp.anthropic.claude-haiku-5-5",
 }
 
 
