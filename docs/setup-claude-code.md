@@ -1,6 +1,6 @@
 # Claude Code セットアップ（検証 3 実測済み・2026-07-14）
 
-Claude Code CLI から Bedrock の **国内4モデル（すべて `jp.` = 国内完結）**を Bearer API キーで使う手順。
+Claude Code CLI から Bedrock の **国内6モデル（すべて `jp.` = 国内完結）**を Bearer API キーで使う手順。
 エンドツーエンド動作は実測済み。（国外ルーティングの Opus 5 は 2026-09-24 に廃止済み）
 
 ## 0. 前提（運用者側で完了済みであること）
@@ -19,7 +19,7 @@ API キーは共有のままでよい（課金は「呼び出したプロファ�
 プロファイル自体は無償。国内モデルは jp. の推論先（東京+大阪）と +10% プレミアムを継承し、
 Opus 5 は global ルーティングを継承する。いずれもユーザー別の `user` タグで棚卸しする。
 
-利用者 1 名につき **Opus 4.8 ＋ Sonnet 4.6 ＋ Haiku 4.5 ＋ Opus 5.5 ＋ Sonnet 5.5（すべて国内完結）の5本**を
+利用者 1 名につき **Opus 4.8 ＋ Sonnet 4.6 ＋ Haiku 4.5 ＋ Opus 5.5 ＋ Sonnet 5.5 ＋ Haiku 5.5（すべて国内完結）の6本**を
 ポータルから作成する。既存利用者は再度「作成」を押すと、不足しているモデルだけが追加される。
 以下のCLI例は国内モデルを手動作成する旧手順であり、現在はポータル利用を推奨する。
 
@@ -31,6 +31,7 @@ OPUS_55_SRC="arn:aws:bedrock:${REGION}:${ACCOUNT_ID}:inference-profile/jp.anthro
 SONNET_55_SRC="arn:aws:bedrock:${REGION}:${ACCOUNT_ID}:inference-profile/jp.anthropic.claude-sonnet-5-5"
 SONNET_SRC="arn:aws:bedrock:${REGION}:${ACCOUNT_ID}:inference-profile/jp.anthropic.claude-sonnet-4-6"
 HAIKU_SRC="arn:aws:bedrock:${REGION}:${ACCOUNT_ID}:inference-profile/jp.anthropic.claude-haiku-4-5-20251001-v1:0"
+HAIKU_55_SRC="arn:aws:bedrock:${REGION}:${ACCOUNT_ID}:inference-profile/jp.anthropic.claude-haiku-5-5"
 
 # 利用者を列挙（IAM ユーザー名と一致させると監査しやすい）
 for U in <user1> <user2> <user3>; do   # 利用者名（IAM ユーザー名）を列挙
@@ -60,6 +61,11 @@ for U in <user1> <user2> <user3>; do   # 利用者名（IAM ユーザー名）�
     --model-source copyFrom="$HAIKU_SRC" \
     --tags key=user,value=$U key=app,value=claude-code key=model,value=haiku key=residency,value=jp \
     --query 'inferenceProfileArn' --output text | sed "s|^|${U} haiku: |"
+  aws bedrock create-inference-profile --region "$REGION" \
+    --inference-profile-name "cc-${N}-haiku-5-5" \
+    --model-source copyFrom="$HAIKU_55_SRC" \
+    --tags key=user,value=$U key=app,value=claude-code key=model,value=haiku-5-5 key=residency,value=jp \
+    --query 'inferenceProfileArn' --output text | sed "s|^|${U} haiku-5-5: |"
 done
 ```
 
@@ -76,6 +82,7 @@ $OPUS_55_SRC = "arn:aws:bedrock:${REGION}:${ACCOUNT_ID}:inference-profile/jp.ant
 $SONNET_55_SRC = "arn:aws:bedrock:${REGION}:${ACCOUNT_ID}:inference-profile/jp.anthropic.claude-sonnet-5-5"
 $SONNET_SRC = "arn:aws:bedrock:${REGION}:${ACCOUNT_ID}:inference-profile/jp.anthropic.claude-sonnet-4-6"
 $HAIKU_SRC = "arn:aws:bedrock:${REGION}:${ACCOUNT_ID}:inference-profile/jp.anthropic.claude-haiku-4-5-20251001-v1:0"
+$HAIKU_55_SRC = "arn:aws:bedrock:${REGION}:${ACCOUNT_ID}:inference-profile/jp.anthropic.claude-haiku-5-5"
 
 # 利用者を列挙（IAM ユーザー名と一致させると監査しやすい）
 $users = @("<user1>","<user2>","<user3>")   # 利用者名（IAM ユーザー名）を列挙
@@ -111,6 +118,12 @@ foreach ($U in $users) {
     --tags key=user,value=$U key=app,value=claude-code key=model,value=haiku key=residency,value=jp `
     --query 'inferenceProfileArn' --output text
   Write-Output "$U haiku: $haiku"
+  $haiku55 = aws bedrock create-inference-profile --region $REGION `
+    --inference-profile-name "cc-$N-haiku-5-5" `
+    --model-source copyFrom="$HAIKU_55_SRC" `
+    --tags key=user,value=$U key=app,value=claude-code key=model,value=haiku-5-5 key=residency,value=jp `
+    --query 'inferenceProfileArn' --output text
+  Write-Output "$U haiku-5-5: $haiku55"
 }
 ```
 
@@ -118,7 +131,7 @@ foreach ($U in $users) {
 > スペース区切りで並べる（bash と同一）。
 </details>
 
-- **タグ**: `user`（集計軸）/ `app=claude-code`（他用途と分離）/ `model`（`opus` / `sonnet` / `haiku` / `opus-5-5` / `sonnet-5-5`）/
+- **タグ**: `user`（集計軸）/ `app=claude-code`（他用途と分離）/ `model`（`opus` / `sonnet` / `haiku` / `opus-5-5` / `sonnet-5-5` / `haiku-5-5`）/
   `residency`（現在は全件 `jp`）。3タグが揃ったper-userプロファイルだけIAMで呼び出し可能
 - **`--description` は付けない**: ASCII の一部記号（括弧など）で ValidationException になる。不要なら省略が安全
 - 作成済み一覧: `aws bedrock list-inference-profiles --region ap-northeast-1 --type-equals APPLICATION`
@@ -246,7 +259,7 @@ export CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1
 節約したい日常タスクは `--model <自分の cc-<user>-sonnet ARN>`、国内完結で高性能を優先するなら
 `--model <自分の cc-<user>-opus-5-5 ARN>` へ切替できる。システム `jp.` の直指定は共有キー利用時の
 ユーザー別棚卸しを迂回するため使わない。単価は Opus 4.8 $5.5/$27.5、Sonnet $3.3/$16.5、
-Haiku $1.1/$5.5 per 1M（jp +10%込み）。Opus 5 / Opus 5.5 は単価確認中。
+Haiku $1.1/$5.5 per 1M（jp +10%込み）。Opus 5.5 / Sonnet 5.5 / Haiku 5.5 は単価確認中。
 
 ## 1.5. サブエージェントのモデルを安いものに固定する（コスト削減・推奨）
 
@@ -341,7 +354,7 @@ claude -p "「国内完結OK」とだけ返答してください"
 - 監査: 成功呼び出しは CloudTrail の `inferenceRegion` で確認する。**全モデルが国内完結**のため
   ap-northeast-1/3 以外はすべて異常。`scripts/04-check-cloudtrail.sh` が国内/違反/要確認を分類する
 - 迂回防止: `jp.` システムプロファイル直指定でも呼べるが、共有キー運用では利用者別の棚卸しを
-  迂回するため使わない。必ず利用者ポータルの自分専用 ARN（`opus` / `sonnet` / `haiku` / `opus-5-5` / `sonnet-5-5`）を使う。
+  迂回するため使わない。必ず利用者ポータルの自分専用 ARN（`opus` / `sonnet` / `haiku` / `opus-5-5` / `sonnet-5-5` / `haiku-5-5`）を使う。
   廃止済みの `opus-5` ARN は削除済みで、IAM でも拒否される
 
 ## 5. Windows での差分（未実測）

@@ -132,6 +132,50 @@ class ProfileUiTests(unittest.TestCase):
         self.assertEqual(len(fake.tagged), 3)
         self.assertTrue(all(t["tags"] == [{"key": "residency", "value": "jp"}] for t in fake.tagged))
 
+    def test_backfill_adds_missing_models_to_all_existing_users(self):
+        """全利用者バックフィル: 不足モデルだけを各利用者へ追加し、完備済みは触らない。"""
+        profiles = [
+            summary("a1", "cc-alice-opus"),
+            summary("a2", "cc-alice-sonnet"),
+            summary("a3", "cc-alice-haiku"),
+            summary("b1", "cc-bob-opus"),
+            summary("b2", "cc-bob-sonnet"),
+            summary("b3", "cc-bob-haiku"),
+            summary("b4", "cc-bob-opus-5-5"),
+            summary("b5", "cc-bob-opus-5"),
+        ]
+        arn = lambda p: p["inferenceProfileArn"]
+        fake = FakeBedrock(
+            profiles,
+            {
+                arn(profiles[0]): tags("alice", "opus", "jp"),
+                arn(profiles[1]): tags("alice", "sonnet", "jp"),
+                arn(profiles[2]): tags("alice", "haiku", "jp"),
+                arn(profiles[3]): tags("bob", "opus", "jp"),
+                arn(profiles[4]): tags("bob", "sonnet", "jp"),
+                arn(profiles[5]): tags("bob", "haiku", "jp"),
+                arn(profiles[6]): tags("bob", "opus-5-5", "jp"),
+                arn(profiles[7]): tags("bob", "opus-5", "global"),
+            },
+        )
+        with patch.object(profile_ui, "bedrock", fake):
+            result = profile_ui.backfill_all_users()
+
+        # 作成は alice の不足分（opus-5 / opus-5-5）のみ。完備の bob には一切作らない。
+        created_by_user = {}
+        for c in fake.created:
+            u = next(t["value"] for t in c["tags"] if t["key"] == "user")
+            m = next(t["value"] for t in c["tags"] if t["key"] == "model")
+            created_by_user.setdefault(u, []).append(m)
+        self.assertEqual(sorted(created_by_user.get("alice", [])), ["opus-5", "opus-5-5"])
+        self.assertNotIn("bob", created_by_user)
+
+        # レスポンスは利用者ごとに今回追加したモデルを返す（既に最新なら空）。
+        self.assertEqual(result["userCount"], 2)
+        by_user = {u["user"]: u["created"] for u in result["users"]}
+        self.assertEqual(by_user["alice"], ["opus-5", "opus-5-5"])
+        self.assertEqual(by_user["bob"], [])
+
     def test_opus_5_5_is_treated_as_japan_resident(self):
         """Opus 5.5 は jp. プロファイル由来なので国内完結扱い。opus-5（global）と混同しないこと。"""
         self.assertTrue(profile_ui.is_japan_resident("opus-5-5"))

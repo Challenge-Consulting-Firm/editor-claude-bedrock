@@ -3,7 +3,7 @@
 # 記事・ドキュメントは二次情報とし、AWS API の現在値を正とする。
 #
 # 判定基準（docs/poc-checklist.md #1 / Opus 5.5 国内完結対応）:
-#   - Opus 4.8 / Opus 5.5 の jp. プロファイルが ACTIVE
+#   - Opus 4.8 / Opus 5.5 / Sonnet 5.5 / Haiku 5.5 の jp. プロファイルが ACTIVE
 #   - models[] が ap-northeast-1 / ap-northeast-3 の foundation-model のみ
 #     （= 推論先が東京+大阪から外れない）
 # 条件を満たさない場合は非ゼロで終了し、国内限定の前提崩れをデプロイ前に検知する。
@@ -61,9 +61,11 @@ check_jp_profile() {
 OPUS_48_PROFILE_ID="jp.anthropic.claude-opus-4-8"
 OPUS_55_PROFILE_ID="jp.anthropic.claude-opus-5-5"
 SONNET_55_PROFILE_ID="jp.anthropic.claude-sonnet-5-5"
+HAIKU_55_PROFILE_ID="jp.anthropic.claude-haiku-5-5"
 check_jp_profile "$OPUS_48_PROFILE_ID" "Opus 4.8"
 check_jp_profile "$OPUS_55_PROFILE_ID" "Opus 5.5"
 check_jp_profile "$SONNET_55_PROFILE_ID" "Sonnet 5.5"
+check_jp_profile "$HAIKU_55_PROFILE_ID" "Haiku 5.5"
 
 echo
 if [[ "$OPUS_48_PROFILE_ID" != "${JP_PROFILE_ID:-}" ]]; then
@@ -78,4 +80,4 @@ echo "$PROFILES_JSON" | jq -r '
   | .inferenceProfileId'
 
 echo
-echo "✅ 検証1 OK: Opus 4.8 / Opus 5.5 / Sonnet 5.5 とも国内限定プロファイルの前提を満たしています"
+echo "✅ 検証1 OK: Opus 4.8 / Opus 5.5 / Sonnet 5.5 / Haiku 5.5 とも国内限定プロファイルの前提を満たしています"

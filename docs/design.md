@@ -55,10 +55,10 @@ Azure 版との対応:
 | 区分 | 範囲 | 決まり方 |
 |---|---|---|
 | 保管（at rest） | 呼び出し元リージョン = 東京 | エンドポイントのリージョン |
-| 推論（inference）・**`jp.` 対応モデル** | **東京 + 大阪**（国外へ出ない） | `jp.` クロスリージョン推論プロファイル。Opus 5.5 / Sonnet 5.5 も対象 |
+| 推論（inference）・**`jp.` 対応モデル** | **東京 + 大阪**（国外へ出ない） | `jp.` クロスリージョン推論プロファイル。Opus 5.5 / Sonnet 5.5 / Haiku 5.5 も対象 |
 | 推論（inference）・**global allowlist** | ⚠️ **国外（実測: eu-west-1 / us-east-1）** | `jp.` 未提供モデルの `global.` プロファイル（§4.1） |
 
-- モデル: **Claude Opus 5.5**（`jp.anthropic.claude-opus-5-5`、国内完結）・**Claude Sonnet 5.5**（`jp.anthropic.claude-sonnet-5-5`、国内完結）および既存の Opus 4.8 / Sonnet 4.6 / Haiku 4.5
+- モデル: **Claude Opus 5.5**（`jp.anthropic.claude-opus-5-5`、国内完結）・**Claude Sonnet 5.5**（`jp.anthropic.claude-sonnet-5-5`、国内完結）・**Claude Haiku 5.5**（`jp.anthropic.claude-haiku-5-5`、国内完結）および既存の Opus 4.8 / Sonnet 4.6 / Haiku 4.5
 - プロファイル ID は**実測（`scripts/01`）で確定**。`.env` の `JP_PROFILE_ID` が全スクリプト・エディタ設定の単一の参照点
 - 単価: $6 / $30（per 1M、入力/出力・AWS 料金表 2026-07 実測）+ `jp.` プレミアム 10% → **実効 $6.6 / $33.0**。（当初 $5/$25 は誤りだった）
   Prompt Caching（読み取り 0.1 倍）併用でエージェント用途の実効コストを下げる
@@ -145,7 +145,7 @@ Bedrock では IAM で**技術的に強制**する（[infra/main.tf](../infra/ma
   - 全リソースに共通タグ `Project=editor-claude-bedrock` / `Phase=poc` / `ManagedBy=terraform`（provider の default_tags）
   - **推論コストの配賦はタグ付きアプリケーション推論プロファイル経由**（[infra/inference-profiles.tf](../infra/inference-profiles.tf)。
     Bedrock のオンデマンド課金はリソース非依存のため、リソースタグだけでは配賦できない — これが AWS の公式解）。
-    Opus 4.8 / Sonnet 4.6 / Haiku 4.5 / **Opus 5.5（国内完結・2026-09-24 追加）** をper-userプロファイルとして配備。エディタ/CLIはポータルに表示された自分専用ARNを指定する。
+    Opus 4.8 / Sonnet 4.6 / Haiku 4.5 / **Opus 5.5（国内完結・2026-09-24 追加）/ Sonnet 5.5（国内完結・2026-12-15 追加）/ Haiku 5.5（国内完結・2026-12-17 追加）** をper-userプロファイルとして配備。エディタ/CLIはポータルに表示された自分専用ARNを指定する。
     プロファイルには `residency` タグ（現在は全件 `jp`）も付与し、国内完結か否かで集計・絞り込みできるようにする。
     共有プロファイル経由の呼び出しは許可せず、ユーザー別配賦を必須化する
   - ⚠️ 制約: **Zed の組み込みモデル（エージェント用 Sonnet 4.6）はシステム jp. プロファイル直なのでタグ配賦されない**

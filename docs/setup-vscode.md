@@ -1,6 +1,6 @@
 # VS Code セットアップ（検証 3・2026-07-14 時点）
 
-VS Code から Bedrock の国内4モデル（`jp.`。Opus 5.5 を含む）を使う経路の整理。
+VS Code から Bedrock の国内6モデル（`jp.`。Opus 5.5 / Sonnet 5.5 / Haiku 5.5 を含む）を使う経路の整理。
 
 | 方法 | 判定 |
 |---|---|
